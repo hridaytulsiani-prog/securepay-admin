@@ -4,7 +4,7 @@
 // read it, search/filter, mark its status and keep an internal note.
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api } from '../api/client'
+import { API_BASE_URL, api } from '../api/client'
 import Modal from '../components/Modal'
 
 const STATUS_FILTERS = [
@@ -22,6 +22,11 @@ const STATUS_PILL_CLASS = {
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleString() : '-'
+}
+
+function attachmentUrl(value) {
+  if (!value) return '#'
+  return /^https?:\/\//i.test(value) ? value : `${API_BASE_URL}${value}`
 }
 
 function initials(name) {
@@ -108,6 +113,14 @@ function MessageModal({ row, onClose, onChanged }) {
             <small>Original enquiry</small>
           </div>
           <p className="contact-modal-text">{row.message}</p>
+          {row.attachment_url ? (
+            <div className="contact-modal-attachment">
+              <span>Photo proof</span>
+              <a href={attachmentUrl(row.attachment_url)} target="_blank" rel="noreferrer">
+                <img src={attachmentUrl(row.attachment_url)} alt="Customer photo proof" />
+              </a>
+            </div>
+          ) : null}
         </div>
 
         {error && <div className="error-banner">{error}</div>}
@@ -132,6 +145,69 @@ function MessageModal({ row, onClose, onChanged }) {
   )
 }
 
+function ContactPartyOverlay({ kind, title, subtitle, fetchKey, source, onClose, onOpenMessage }) {
+  const [items, setItems] = useState(null)
+  const [orderInfo, setOrderInfo] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    setItems(null)
+    setOrderInfo(null)
+    setError('')
+    api.contactMessages({ q: fetchKey, limit: 50, source })
+      .then((data) => { if (active) setItems(data.results || []) })
+      .catch((err) => { if (active) { setError(err.message); setItems([]) } })
+    if (kind === 'order') {
+      api.orderCheck(fetchKey)
+        .then((data) => { if (active && data && data.order) setOrderInfo(data.order) })
+        .catch(() => { if (active) setOrderInfo(null) })
+    }
+    return () => { active = false }
+  }, [fetchKey, kind, source])
+  const orderIds = [...new Set((items || []).map((row) => row.order_id).filter(Boolean))]
+  return (
+    <Modal title={kind === 'customer' ? `Customer · ${title}` : `Order · ${title}`} onClose={onClose} width={640}>
+      <div className="contact-party-overlay">
+        {subtitle ? <p className="contact-party-sub">{subtitle}</p> : null}
+        {kind === 'order' ? (
+          <Link className="table-action-link contact-party-order-link" to={`/dashboard/order-check?order=${encodeURIComponent(title)}`}>
+            Open full order report
+          </Link>
+        ) : null}
+        {kind === 'order' && orderInfo ? (
+          <div className="contact-modal-info-grid contact-party-order-grid">
+            <div><span>Amount</span><strong>{orderInfo.amount ? `${orderInfo.amount} ${orderInfo.currency || ''}`.trim() : '—'}</strong></div>
+            <div><span>Order status</span><strong>{orderInfo.order_status || '—'}</strong></div>
+            <div><span>Payment</span><strong>{orderInfo.payment_state || '—'}</strong></div>
+            <div><span>AWB</span><strong>{orderInfo.awb || '—'}</strong></div>
+            <div><span>Courier</span><strong>{orderInfo.courier || '—'}</strong></div>
+            <div><span>Delivery</span><strong>{orderInfo.delivery_status || '—'}</strong></div>
+          </div>
+        ) : null}
+        {kind === 'customer' && orderIds.length > 0 ? (
+          <p className="contact-party-sub">Orders: {orderIds.join(', ')}</p>
+        ) : null}
+        {error ? <div className="error-banner">{error}</div> : null}
+        {items === null ? (
+          <p className="sr-empty">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="sr-empty">No messages found.</p>
+        ) : (
+          <ul className="issue-note-list contact-party-list">
+            {items.map((item) => (
+              <li key={item.id}>
+                <p>{item.message}</p>
+                <span>{item.topic ? `${item.topic} · ` : ''}{formatDate(item.created_at)} · {item.status_label}</span>
+                <button type="button" className="table-action-link" onClick={() => onOpenMessage(item)}>Open</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
 export default function ContactMessagesPage({ source = 'customer' }) {
   const isMerchant = source === 'merchant'
   const [rows, setRows] = useState([])
@@ -145,6 +221,8 @@ export default function ContactMessagesPage({ source = 'customer' }) {
   const [q, setQ] = useState(searchParams.get('q') || '')
   const [statusFilter, setStatusFilter] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [directRow, setDirectRow] = useState(null)
+  const [overlay, setOverlay] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -178,7 +256,16 @@ export default function ContactMessagesPage({ source = 'customer' }) {
     setStatusFilter(value)
   }
 
-  const selectedRow = rows.find((row) => row.id === selectedId) || null
+  const selectedRow = (directRow && directRow.id === selectedId ? directRow : null) || rows.find((row) => row.id === selectedId) || null
+  const openMessage = (row) => {
+    setDirectRow(row)
+    setSelectedId(row.id)
+    setOverlay(null)
+  }
+  const closeMessage = () => {
+    setSelectedId(null)
+    setDirectRow(null)
+  }
 
   const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1)
 
@@ -235,6 +322,7 @@ export default function ContactMessagesPage({ source = 'customer' }) {
                 <th>Received</th>
                 <th>From</th>
                 {!isMerchant && <th>Order ID</th>}
+                <th>Category</th>
                 <th>Message</th>
                 <th>Status</th>
                 <th>Details</th>
@@ -243,21 +331,23 @@ export default function ContactMessagesPage({ source = 'customer' }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={isMerchant ? 5 : 6} className="empty-row">Loading...</td>
+                  <td colSpan={isMerchant ? 6 : 7} className="empty-row">Loading...</td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={isMerchant ? 5 : 6} className="empty-row">{isMerchant ? 'No merchant queries yet.' : 'No messages found.'}</td>
+                  <td colSpan={isMerchant ? 6 : 7} className="empty-row">{isMerchant ? 'No merchant queries yet.' : 'No messages found.'}</td>
                 </tr>
               ) : (
                 rows.map((row) => (
                   <tr key={row.id} className={row.status === 'new' ? 'contact-row-new' : ''}>
                     <td><span className="cell-muted">{formatDate(row.created_at)}</span></td>
                     <td>
-                      <div className="cell-strong">{row.name}</div>
-                      <div className="cell-muted">{row.email}</div>
+                      <button type="button" className="contact-link-button" title={`View all messages from ${row.name}`} onClick={() => setOverlay({ kind: 'customer', title: row.name, subtitle: row.email, fetchKey: row.email || row.name })}>
+                        <span className="cell-strong">{row.name}</span>
+                      </button>
                     </td>
-                    {!isMerchant && <td><span className="cell-strong">{row.order_id || '-'}</span></td>}
+                    {!isMerchant && <td>{row.order_id ? (<button type="button" className="contact-link-button" title="View order info" onClick={() => setOverlay({ kind: 'order', title: row.order_id, fetchKey: row.order_id })}>{row.order_id}</button>) : <span className="cell-muted">-</span>}</td>}
+                    <td>{row.topic ? <span className="contact-topic-pill">{row.topic}</span> : <span className="cell-muted">—</span>}</td>
                     <td><div className="cell-message contact-preview">{row.message}</div></td>
                     <td><span className={`status-pill ${STATUS_PILL_CLASS[row.status] || ''}`}>{row.status_label}</span></td>
                     <td>
@@ -291,7 +381,18 @@ export default function ContactMessagesPage({ source = 'customer' }) {
           </button>
         </div>
       </div>
-      {selectedRow && <MessageModal row={selectedRow} onClose={() => setSelectedId(null)} onChanged={load} />}
+      {selectedRow && <MessageModal row={selectedRow} onClose={closeMessage} onChanged={load} />}
+      {overlay && (
+        <ContactPartyOverlay
+          kind={overlay.kind}
+          title={overlay.title}
+          subtitle={overlay.subtitle}
+          fetchKey={overlay.fetchKey}
+          source={source}
+          onClose={() => setOverlay(null)}
+          onOpenMessage={openMessage}
+        />
+      )}
     </div>
   )
 }

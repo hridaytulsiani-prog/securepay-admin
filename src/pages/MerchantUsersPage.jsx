@@ -7,6 +7,27 @@ function formatDate(value) {
   return value ? new Date(value).toLocaleString() : 'Not recorded'
 }
 
+function formatReturnPolicy(merchant, truncated) {
+  const text = String(merchant.return_policy || '').trim()
+  if (!text) return '—'
+  return truncated && text.length > 120 ? `${text.slice(0, 120)}…` : text
+}
+
+function formatRefundPolicy(merchant, truncated) {
+  const methods = Array.isArray(merchant.refund_methods) ? merchant.refund_methods.filter(Boolean).map(String) : []
+  const parts = []
+  if (methods.length > 0) parts.push(`Methods: ${methods.join(', ')}`)
+  const text = [merchant.refund_policy, merchant.refund_details]
+    .filter(Boolean)
+    .map((part) => String(part).trim())
+    .filter(Boolean)
+    .join(' · ')
+  if (text) parts.push(text)
+  if (parts.length === 0) return '—'
+  const full = parts.join(' — ')
+  return truncated && full.length > 160 ? `${full.slice(0, 160)}…` : full
+}
+
 export default function MerchantUsersPage() {
   const [merchants, setMerchants] = useState([])
   const [loading, setLoading] = useState(true)
@@ -104,17 +125,19 @@ export default function MerchantUsersPage() {
                 <th>Access Status</th>
                 <th>Restriction Period</th>
                 <th>Block Reason</th>
+                <th>Return Policy</th>
+                <th>Refund Policy</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="empty-row">Loading merchants...</td>
+                  <td colSpan={11} className="empty-row">Loading merchants...</td>
                 </tr>
               ) : merchants.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="empty-row">No merchants found.</td>
+                  <td colSpan={11} className="empty-row">No merchants found.</td>
                 </tr>
               ) : (
                 merchants.map((merchant) => (
@@ -129,6 +152,8 @@ export default function MerchantUsersPage() {
                     <td><span className={`merchant-access-status${merchant.is_blocked ? ' is-blocked' : ' is-active'}`}>{merchant.is_blocked ? merchant.access_status === 'permanent_block' ? 'Permanently blocked' : 'Temporarily blocked' : 'Active'}</span></td>
                     <td><span className="cell-muted">{merchant.restriction_period || '—'}</span></td>
                     <td><span className="merchant-block-reason" title={merchant.block_reason || ''}>{merchant.block_reason || '—'}</span></td>
+                    <td><span className="merchant-policy-preview" title={merchant.return_policy || ''}>{formatReturnPolicy(merchant, true)}</span></td>
+                    <td><span className="merchant-policy-preview" title={formatRefundPolicy(merchant, false)}>{formatRefundPolicy(merchant, true)}</span></td>
                     <td>
                       <div className="merchant-user-actions">
                         {merchant.is_blocked ? (

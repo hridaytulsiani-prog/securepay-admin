@@ -17,9 +17,12 @@ const STATUS_FILTERS = [
   { value: 'new', label: 'New' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'resolved', label: 'Resolved' },
+  { value: 'refund_approved', label: 'Refund approved' },
+  { value: 'refunded', label: 'Refunded' },
+  { value: 'refund_rejected', label: 'Refund rejected' },
 ]
 
-const STATUS_PILL_CLASS = { new: 'status-created', in_progress: 'status-pending', resolved: 'status-resolved' }
+const STATUS_PILL_CLASS = { new: 'status-created', in_progress: 'status-pending', resolved: 'status-resolved', refund_approved: 'status-resolved', refunded: 'status-success', refund_rejected: 'status-failed' }
 
 const COURIER_LOGOS = [
   { keys: ['blue dart', 'bluedart', 'blue_dart'], label: 'Blue Dart', logo: blueDartLogo },
@@ -248,6 +251,17 @@ export function CustomerIssueCaseModal({ row, onClose, onChanged, onOpenConversa
   const [callNoteComposerOpen, setCallNoteComposerOpen] = useState(false)
   const [savingCallNote, setSavingCallNote] = useState(false)
   const [savingStatus, setSavingStatus] = useState(false)
+  const merchantPolicy = row.merchant_policy || { return_policy: '', refund_policy: '', refund_details: '', refund_methods: [] }
+  const policyMethods = Array.isArray(merchantPolicy.refund_methods) ? merchantPolicy.refund_methods : []
+  const [refundDecision, setRefundDecision] = useState(row.refund_decision || '')
+  const [refundAmount, setRefundAmount] = useState(row.refund_amount || '')
+  const [refundMethod, setRefundMethod] = useState(
+    row.refund_method ? (policyMethods.includes(row.refund_method) ? row.refund_method : 'custom') : ''
+  )
+  const [refundCustomMethod, setRefundCustomMethod] = useState(
+    row.refund_method && !policyMethods.includes(row.refund_method) ? row.refund_method : ''
+  )
+  const [savingRefund, setSavingRefund] = useState(false)
   const [notifyingMerchant, setNotifyingMerchant] = useState(false)
   const [notifyConfirmOpen, setNotifyConfirmOpen] = useState(false)
   const [selectedCallNoteIds, setSelectedCallNoteIds] = useState([])
@@ -272,6 +286,20 @@ export function CustomerIssueCaseModal({ row, onClose, onChanged, onOpenConversa
       setError(err.message)
     } finally {
       setSavingStatus(false)
+    }
+  }
+
+  async function handleSaveRefundDecision() {
+    const method = refundMethod === 'custom' ? refundCustomMethod.trim() : refundMethod
+    setSavingRefund(true)
+    setError('')
+    try {
+      await api.updateCustomerIssue(row.id, { refund_decision: refundDecision, refund_amount: refundAmount, refund_method: method })
+      onChanged()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSavingRefund(false)
     }
   }
 
@@ -370,6 +398,9 @@ export function CustomerIssueCaseModal({ row, onClose, onChanged, onOpenConversa
               <option value="new">New</option>
               <option value="in_progress">In progress</option>
               <option value="resolved">Resolved</option>
+              <option value="refund_approved">Refund approved</option>
+              <option value="refunded">Refunded</option>
+              <option value="refund_rejected">Refund rejected</option>
             </select>
           </label>
           <div className="cis-case-actions">
@@ -493,6 +524,72 @@ export function CustomerIssueCaseModal({ row, onClose, onChanged, onOpenConversa
             <div>
               <span>Delivery status</span>
               {row.order?.delivery_status ? <strong><span className={`status-pill ${deliveryStatusClass(row.order.delivery_status)}`}>{pretty(row.order.delivery_status)}</span></strong> : <strong>Not available</strong>}
+            </div>
+          </div>
+        </section>
+
+        <section className="cis-case-section cis-merchant-policy">
+          <div className="cis-case-section-head">
+            <div><span>Merchant setup</span><h3>Return &amp; refund policy</h3></div>
+          </div>
+          {merchantPolicy.return_policy || merchantPolicy.refund_policy || merchantPolicy.refund_details || policyMethods.length > 0 ? (
+            <div className="cis-tracking-grid">
+              <div><span>Return policy</span><strong>{merchantPolicy.return_policy || '—'}</strong></div>
+              <div><span>Refund policy</span><strong>{merchantPolicy.refund_policy || '—'}</strong></div>
+              <div><span>Situation-wise details</span><strong>{merchantPolicy.refund_details || '—'}</strong></div>
+              <div><span>Refund methods offered</span><strong>{policyMethods.length > 0 ? policyMethods.join(', ') : '—'}</strong></div>
+            </div>
+          ) : (
+            <p className="sr-empty">This merchant has not saved a return/refund policy yet.</p>
+          )}
+        </section>
+
+        <section className="cis-case-section cis-refund-decision">
+          <div className="cis-case-section-head">
+            <div><span>EscroSafe decision</span><h3>Refund decision</h3></div>
+            {row.refund_decision ? (
+              <strong><span className={`status-pill ${row.refund_decision === 'approved' ? 'status-success' : 'status-failed'}`}>
+                {row.refund_decision === 'approved'
+                  ? `Approved${row.refund_amount ? ` · ₹${row.refund_amount}` : ''}${row.refund_method ? ` · ${row.refund_method}` : ''}`
+                  : 'Rejected'}
+              </span></strong>
+            ) : null}
+          </div>
+          <div className="cis-refund-form">
+            <label className="issue-status-control">
+              <span>Decision</span>
+              <select value={refundDecision} onChange={(event) => { setRefundDecision(event.target.value); setError('') }} disabled={savingRefund}>
+                <option value="">Select…</option>
+                <option value="approved">Approve refund</option>
+                <option value="rejected">Reject refund</option>
+              </select>
+            </label>
+            {refundDecision === 'approved' ? (
+              <>
+                <label>
+                  <span>Refund amount (₹)</span>
+                  <input type="number" min="0" step="0.01" value={refundAmount} onChange={(event) => { setRefundAmount(event.target.value); setError('') }} disabled={savingRefund} placeholder="e.g. 499.00" />
+                </label>
+                <label>
+                  <span>Refund method</span>
+                  <select value={refundMethod} onChange={(event) => { setRefundMethod(event.target.value); setError('') }} disabled={savingRefund}>
+                    <option value="">Select…</option>
+                    {policyMethods.map((method) => <option key={method} value={method}>{method}</option>)}
+                    <option value="custom">Other (type below)</option>
+                  </select>
+                </label>
+                {refundMethod === 'custom' ? (
+                  <label>
+                    <span>Custom method</span>
+                    <input type="text" maxLength={80} value={refundCustomMethod} onChange={(event) => { setRefundCustomMethod(event.target.value); setError('') }} disabled={savingRefund} placeholder="e.g. bank transfer" />
+                  </label>
+                ) : null}
+              </>
+            ) : null}
+            <div className="cis-refund-actions">
+              <button type="button" className="cis-action-button" onClick={handleSaveRefundDecision} disabled={savingRefund || !refundDecision}>
+                {savingRefund ? 'Saving…' : 'Save refund decision'}
+              </button>
             </div>
           </div>
         </section>
@@ -1009,7 +1106,7 @@ export default function CustomerIssuesPage() {
                 <tr><td colSpan={10} className="empty-row">No customer issues yet.</td></tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={row.id} className={row.awaiting_reply && row.status !== 'resolved' ? 'contact-row-new' : ''}>
+                  <tr key={row.id} className={row.awaiting_reply && !['resolved', 'refunded', 'refund_rejected'].includes(row.status) ? 'contact-row-new' : ''}>
                     <td><span className="cell-strong">{row.reference}</span></td>
                     <td><span className="cell-muted">{formatDate(row.created_at)}</span></td>
                     <td>
