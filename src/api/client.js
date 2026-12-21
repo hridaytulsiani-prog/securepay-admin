@@ -219,6 +219,7 @@ export const api = {
   contactMessages: (params) => request('/contact-messages/', { params }),
   replyContactMessage: (messageId, body) => request(`/contact-messages/${messageId}/reply/`, { method: 'POST', body }),
   updateContactMessage: (messageId, body) => request(`/contact-messages/${messageId}/`, { method: 'PATCH', body }),
+  confirmCall: (messageId, body) => request(`/contact-messages/${messageId}/confirm-call/`, { method: 'POST', body }),
   enquiryNotes: (enquiryId) => request(`/enquiries/${enquiryId}/notes/`),
   addEnquiryNote: (enquiryId, note) =>
     request(`/enquiries/${enquiryId}/notes/`, { method: 'POST', body: { note } }),

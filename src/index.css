@@ -6973,6 +6973,8 @@ a.mh-order-pill:hover { box-shadow: inset 0 0 0 1px currentColor; }
   .oc-flow { grid-template-columns: repeat(2, 1fr); }
 }
 .oc-tiles.is-five { grid-template-columns: repeat(5, 1fr); }
+.oc-return-title { margin: 4px 0 10px; color: #173d38; font-size: 0.95rem; font-weight: 700; }
+.oc-return-title span { margin-left: 0.4rem; color: #6b7d78; font-size: 0.76rem; font-weight: 500; }
 @media (max-width: 900px) { .oc-tiles.is-five { grid-template-columns: repeat(2, 1fr); } }
 .oc-admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 @media (max-width: 800px) { .oc-admin-grid { grid-template-columns: 1fr; } }
@@ -9046,3 +9048,62 @@ button.oc-ticket-link { padding: 0; border: 0; background: none; font: inherit; 
   gap: 0.5rem;
   margin-top: 0.2rem;
 }
+
+/* Order view tabs on the Orders page (All / Returned / Action required) —
+   same table, filters and columns under every tab. */
+.orders-view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding: 0.3rem;
+  border: 1px solid #dfe2e8;
+  border-radius: 999px;
+  background: #f7f8fa;
+}
+
+.orders-view-tab {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #40444b;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 0.45rem 1.1rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.orders-view-tab:hover:not(:disabled) {
+  background: #e9f2ef;
+  color: #173d38;
+}
+
+.orders-view-tab.is-active {
+  background: #173d38;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(23, 61, 56, 0.18);
+}
+
+.orders-view-tab:focus-visible {
+  outline: 2px solid #c56b38;
+  outline-offset: 2px;
+}
+
+/* Call requests popup: reuses the Messages popup look */
+.call-modal-fields { display: grid; gap: 0.7rem; padding: 12px 13px 14px; }
+.call-modal-fields label { display: grid; gap: 0.25rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 600; }
+.call-modal-fields input, .call-modal-fields textarea { width: 100%; box-sizing: border-box; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-weight: 400; color: var(--text); background: var(--panel); }
+.call-modal-fields textarea { resize: vertical; }
+.call-modal-actions { flex-wrap: wrap; justify-content: flex-start; align-items: center; }
+.contact-reply-btn { cursor: pointer; }
+.contact-reply-btn:disabled { opacity: 0.6; cursor: default; }
+.call-modal-banner { padding: 0; }
+.call-modal-identity { grid-template-columns: minmax(0, 1fr) auto; }
+.call-modal-person-email, .contact-modal-person .call-modal-email { color: #536460; font-size: .8rem; font-weight: 400; letter-spacing: 0; text-transform: none; text-decoration: none; }
+
+/* Call request status chips: one distinct colour per status. */
+.status-pill.call-status-requested { border-color: #e6d196; background: #fff7df; color: #806117; }
+.status-pill.call-status-confirmed { border-color: #9cc3ec; background: #e8f2fd; color: #1f5a99; }
+.status-pill.call-status-completed { border-color: #93d2ae; background: #e3f6ea; color: #1b6b3a; }
+.status-pill.call-status-cancelled { border-color: #e8b5ba; background: #fcecee; color: #9a3540; }

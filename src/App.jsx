@@ -24,6 +24,7 @@ import AllUsersPage from './pages/AllUsersPage'
 import MerchantUsersPage from './pages/MerchantUsersPage'
 import MerchantHistoryPage from './pages/MerchantHistoryPage'
 import ContactMessagesPage from './pages/ContactMessagesPage'
+import CallRequestsPage from './pages/CallRequestsPage'
 import MerchantIssuesPage from './pages/MerchantIssuesPage'
 import CustomerIssuesPage from './pages/CustomerIssuesPage'
 import SearchResultsPage from './pages/SearchResultsPage'
@@ -85,6 +86,7 @@ export default function App() {
           <Route path="order-check" element={<OrderCheckPage />} />
           <Route path="merchant-issues/:issueId/report" element={<IssueOrderReportPage />} />
           <Route path="merchant-queries" element={<ContactMessagesPage key="merchant" source="merchant" />} />
+          <Route path="call-requests" element={<CallRequestsPage />} />
         </Route>
         {/* Any unknown path (including "/") just lands on the dashboard;
             ProtectedRoute will bounce to /login if there's no session. */}

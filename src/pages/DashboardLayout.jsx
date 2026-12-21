@@ -49,6 +49,7 @@ const NAV_GROUPS = [
     label: 'Operations',
     items: [
       { to: '/dashboard/pa-control', label: 'PA Control', icon: 'pa', permission: 'pa_control.manage' },
+      { to: '/dashboard/aggregator-oversight', label: 'Aggregator Oversight', icon: 'pa', permission: 'aggregator.view' },
       { to: '/dashboard/courier-otp', label: 'Courier', icon: 'courier', permission: 'courier.check' },
       { to: '/dashboard/audit-trail', label: 'Audit Trail', icon: 'audit', permission: 'audit.view' },
     ],
@@ -67,6 +68,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/dashboard/messages', label: 'Customer Enquiries', icon: 'messages', permission: 'contact_messages.manage' },
       { to: '/dashboard/merchant-queries', label: 'Merchant Enquiries', icon: 'queries', permission: 'contact_messages.manage' },
+      { to: '/dashboard/call-requests', label: 'Call requests', icon: 'messages', permission: 'contact_messages.manage' },
       { to: '/dashboard/merchant-issues', label: 'Merchant issues', icon: 'issues', permission: 'contact_messages.manage' },
       { to: '/dashboard/customer-issues', label: 'Customer issues', icon: 'issues', permission: 'contact_messages.manage' },
     ],
