@@ -618,6 +618,7 @@ export default function OrdersPage({ completedOnly = false }) {
     rowTone: '',
     sortOrder: 'newest',
   })
+  const [orderTab, setOrderTab] = useState('all')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [labelReport, setLabelReport] = useState(null)
@@ -631,6 +632,9 @@ export default function OrdersPage({ completedOnly = false }) {
 
   // Re-fetches whenever page/search/page-size changes; also exposed as the
   // Refresh button's click handler for a manual re-pull.
+  // Tabs share this one table: "Returned orders" narrows the backend scope
+  // to orders with a live return shipment, while "Action required" reuses
+  // the "missing label" filter (orders with no label PDF and no shipment).
   const load = useCallback(() => {
     setLoading(true)
     api
@@ -643,9 +647,9 @@ export default function OrdersPage({ completedOnly = false }) {
         date_to: filters.dateTo,
         courier: filters.courier,
         delivery_status: filters.deliveryStatus,
-        shipment_label_status: filters.shipmentLabelStatus,
+        shipment_label_status: orderTab === 'action' && !completedOnly ? 'missing' : filters.shipmentLabelStatus,
         row_tone: filters.rowTone,
-        scope: completedOnly ? 'completed' : 'all',
+        scope: completedOnly ? 'completed' : orderTab === 'returned' ? 'returned' : 'all',
         sort: filters.sortOrder,
       })
       .then((data) => {
@@ -656,7 +660,7 @@ export default function OrdersPage({ completedOnly = false }) {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
-  }, [page, q, filters, completedOnly])
+  }, [page, q, filters, completedOnly, orderTab])
 
   useEffect(() => {
     load()
@@ -689,9 +693,15 @@ export default function OrdersPage({ completedOnly = false }) {
     }))
   }
 
+  function handleTabChange(tab) {
+    setPage(1)
+    setOrderTab(tab)
+  }
+
   function clearFilters() {
     setPage(1)
     setQ('')
+    setOrderTab('all')
     setFilters({
       merchantId: '',
       dateFrom: '',
@@ -714,7 +724,7 @@ export default function OrdersPage({ completedOnly = false }) {
                 <path d="M6.5 3.5h11A2.5 2.5 0 0 1 20 6v12a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18V6a2.5 2.5 0 0 1 2.5-2.5Zm2 4a1 1 0 0 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 3.5a1 1 0 1 0 0 2h7a1 1 0 0 0 0-2h-7Zm0 3.5a1 1 0 0 0 0 2h4.5a1 1 0 0 0 0-2H8.5Z" />
               </svg>
             </span>
-            {completedOnly ? 'Completed & resolved orders' : 'Order details'}
+            {completedOnly ? 'Completed & resolved orders' : orderTab === 'returned' ? 'Returned orders' : orderTab === 'action' ? 'Action required' : 'Order details'}
           </div>
         </div>
         <form className="toolbar orders-toolbar orders-filter-panel" onSubmit={handleSearch}>
@@ -761,7 +771,9 @@ export default function OrdersPage({ completedOnly = false }) {
             <label htmlFor="shipment-label-status">Shipment Label:</label>
             <select
               id="shipment-label-status"
-              value={filters.shipmentLabelStatus}
+              value={orderTab === 'action' && !completedOnly ? 'missing' : filters.shipmentLabelStatus}
+              disabled={orderTab === 'action' && !completedOnly}
+              title={orderTab === 'action' && !completedOnly ? 'The Action required tab always shows orders missing their label' : undefined}
               onChange={(e) => handleFilterChange('shipmentLabelStatus', e.target.value)}
             >
               <option value="">All labels</option>
@@ -841,6 +853,38 @@ export default function OrdersPage({ completedOnly = false }) {
         <span className="is-resolved">Issues resolved</span>
       </div>
 
+      {!completedOnly && (
+        <div className="orders-view-tabs" role="tablist" aria-label="Order views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={orderTab === 'all'}
+            className={`orders-view-tab${orderTab === 'all' ? ' is-active' : ''}`}
+            onClick={() => handleTabChange('all')}
+          >
+            All orders
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={orderTab === 'returned'}
+            className={`orders-view-tab${orderTab === 'returned' ? ' is-active' : ''}`}
+            onClick={() => handleTabChange('returned')}
+          >
+            Returned orders
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={orderTab === 'action'}
+            className={`orders-view-tab${orderTab === 'action' ? ' is-active' : ''}`}
+            onClick={() => handleTabChange('action')}
+          >
+            Action required
+          </button>
+        </div>
+      )}
+
       <div className="section-title table-section-title">
         <div className="section-title-left">
           <span className="orders-section-icon" aria-hidden="true">
@@ -848,7 +892,7 @@ export default function OrdersPage({ completedOnly = false }) {
               <path d="M6.5 3.5h11A2.5 2.5 0 0 1 20 6v12a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18V6a2.5 2.5 0 0 1 2.5-2.5Zm2 4a1 1 0 0 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 3.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 3.5a1 1 0 1 0 0 2h4.5a1 1 0 1 0 0-2H8.5Z" />
             </svg>
           </span>
-          {completedOnly ? 'Completed order archive' : 'Order details'}
+          {completedOnly ? 'Completed order archive' : orderTab === 'returned' ? 'Returned orders' : orderTab === 'action' ? 'Action required' : 'Order details'}
         </div>
       </div>
 
@@ -869,7 +913,7 @@ export default function OrdersPage({ completedOnly = false }) {
               ) : rows.length === 0 ? (
                 <tr>
                   <td colSpan={visibleColumns.length || 1} className="empty-row">
-                    {completedOnly ? 'No completed or resolved orders found.' : 'No orders found.'}
+                    {completedOnly ? 'No completed or resolved orders found.' : orderTab === 'returned' ? 'No returned orders found.' : orderTab === 'action' ? 'No action required — every order has its shipping label attached.' : 'No orders found.'}
                   </td>
                 </tr>
               ) : visibleColumns.length === 0 ? (
@@ -891,7 +935,7 @@ export default function OrdersPage({ completedOnly = false }) {
 
       <div className="orders-pagination">
           <span className="orders-pagination-summary">
-            Showing {rows.length} of {total} {completedOnly ? 'completed or resolved' : 'payment'} orders.
+            Showing {rows.length} of {total} {completedOnly ? 'completed or resolved' : orderTab === 'returned' ? 'return' : orderTab === 'action' ? 'label-missing' : 'payment'} orders.
           </span>
           <div className="orders-pagination-controls" aria-label="Payment order pagination">
             <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>

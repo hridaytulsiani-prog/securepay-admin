@@ -544,6 +544,34 @@ export function CustomerIssueCaseModal({ row, onClose, onChanged, onOpenConversa
           )}
         </section>
 
+        {(row.issue_type === 'wrong_item' || row.return_shipment || row.refund_request || row.return_verified) ? (
+        <section className="cis-case-section cis-return-verification">
+          <div className="cis-case-section-head">
+            <div><span>Merchant verification</span><h3>Return verification &amp; refund</h3></div>
+            {row.return_verified ? (
+              <strong><span className={`status-pill ${row.return_verdict === 'correct' ? 'status-success' : 'status-failed'}`}>
+                Verified {row.return_verdict === 'correct' ? 'correct' : 'incorrect'}
+              </span></strong>
+            ) : <strong><span className="status-pill status-pending">Not verified yet</span></strong>}
+          </div>
+          <div className="cis-tracking-grid">
+            <div><span>Return AWB</span><strong>{row.return_shipment?.awb || '—'}</strong></div>
+            <div><span>Return courier</span>{row.return_shipment?.courier ? <CourierLabel courier={row.return_shipment.courier} /> : <strong>—</strong>}</div>
+            <div><span>Return status</span><strong>{row.return_shipment?.status ? <span className={`status-pill ${deliveryStatusClass(row.return_shipment.status)}`}>{pretty(row.return_shipment.status)}</span> : '—'}</strong></div>
+            <div><span>Verified at</span><strong>{row.return_verified_at ? formatDate(row.return_verified_at) : '—'}</strong></div>
+          </div>
+          {row.refund_request ? (
+          <div className="cis-tracking-grid">
+            <div><span>Refund reference</span><strong>{row.refund_request.reference}</strong></div>
+            <div><span>Refund status</span><strong><span className={`status-pill ${row.refund_request.status === 'COMPLETED' ? 'status-success' : ['FAILED', 'REJECTED'].includes(row.refund_request.status) ? 'status-failed' : 'status-pending'}`}>{pretty(row.refund_request.status)}</span></strong></div>
+            <div><span>Provider refund ID</span><strong>{row.refund_request.provider_refund_id || '—'}</strong></div>
+            <div><span>Submitted at</span><strong>{row.refund_request.provider_submitted_at ? formatDate(row.refund_request.provider_submitted_at) : 'Not submitted yet'}</strong></div>
+          </div>
+          ) : <p className="sr-empty">No refund request raised yet — one is created automatically when the merchant verifies the return as correct.</p>}
+          {row.refund_request?.error ? <p className="issue-error" role="alert">{row.refund_request.error}</p> : null}
+        </section>
+        ) : null}
+
         <section className="cis-case-section cis-refund-decision">
           <div className="cis-case-section-head">
             <div><span>EscroSafe decision</span><h3>Refund decision</h3></div>

@@ -19,7 +19,18 @@ function pretty(value) {
 }
 
 function formatDate(value) {
-  return value ? new Date(value).toLocaleString() : '-'
+  if (!value) return '-'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return date.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).replace(/\s*(am|pm)\s*$/i, (_, meridiem) => ` ${meridiem.toUpperCase()}`)
 }
 
 function EvidenceBlock({ verification }) {
@@ -54,6 +65,43 @@ function GuardrailBlock({ guardrails }) {
       ))}
     </div>
   )
+}
+
+function ReleaseLine({ settlement }) {
+  if (!settlement) return <span className="cell-muted">No settlement record</span>
+  if (settlement.status === 'FAILED') {
+    return (
+      <div>
+        <div className="cell-muted">Split failed · will retry next scan</div>
+        {settlement.error ? (
+          <div className="cell-muted wrap-anywhere">{settlement.error}</div>
+        ) : null}
+      </div>
+    )
+  }
+  if (settlement.status === 'SETTLED') {
+    return (
+      <div className="cell-muted">
+        Settled{settlement.bank_reference ? ` · ref ${settlement.bank_reference}` : ''}
+      </div>
+    )
+  }
+  if (settlement.split_sent || settlement.status === 'PROCESSING') {
+    const detail = settlement.split_detail
+    const isMock = detail?.response?.mock === true
+    return (
+      <div className="cell-muted">
+        {isMock ? 'Split sent (simulated test)' : 'Split sent · settling next working day'}
+      </div>
+    )
+  }
+  if (settlement.eligible_at) {
+    return <div className="cell-muted">Split due {formatDate(settlement.eligible_at)}</div>
+  }
+  if (settlement.delivered_at) {
+    return <div className="cell-muted">Delivered · in 12h confirmation window</div>
+  }
+  return <div className="cell-muted">Waiting delivery</div>
 }
 
 function AuditBlock({ audit }) {
@@ -268,6 +316,7 @@ export default function OmniwareOversightPage({ partnerMode = false }) {
                       <div className="money-state-cell">
                         <div className="cell-strong">{row.currency} {row.amount}</div>
                         <span className={statusClass(row.payment_state)}>{pretty(row.payment_state)}</span>
+                        <ReleaseLine settlement={row.settlement} />
                       </div>
                     </td>
                     <td className="col-evidence"><EvidenceBlock verification={row.verification} /></td>

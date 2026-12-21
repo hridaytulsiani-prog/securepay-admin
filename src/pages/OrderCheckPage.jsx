@@ -235,6 +235,19 @@ export default function OrderCheckPage() {
             <div className="oc-tile"><span>Order date</span><strong>{formatDay(data.order.order_date)}</strong></div>
           </div>
 
+          {report.return_shipment ? (
+            <>
+              <h3 className="oc-return-title">Return Order</h3>
+              <div className="oc-tiles is-five">
+                <div className="oc-tile oc-courier-tile"><span>Return courier</span><strong><CourierLabel courier={report.return_shipment.courier} /></strong></div>
+                <div className="oc-tile"><span>Return AWB</span><strong>{report.return_shipment.awb || '-'}</strong></div>
+                <div className="oc-tile"><span>Return status</span><strong><span className={`status-pill ${deliveryStatusClass(report.return_shipment.status)}`}>{pretty(report.return_shipment.status) || 'No return shipment'}</span></strong></div>
+                <div className="oc-tile"><span>Pickup date</span><strong>{formatDay(report.return_shipment.pickup_date) || '-'}</strong></div>
+                <div className="oc-tile"><span>Delivered date</span><strong>{formatDay(report.return_shipment.delivered_at) || '-'}</strong></div>
+              </div>
+            </>
+          ) : null}
+
           <div className="ir-cards">
             <div className="ir-col-stack">
               {issues.length === 0 ? (
