@@ -31,7 +31,7 @@ jobs:
         run: npm ci
 
       # build the react app (Vite writes to dist/, not build/)
-      # Vite inlines VITE_* values at BUILD time. This app reads only one.
+      # Vite inlines VITE_* values at BUILD time.
       - name: Build
         run: npm run build
         env:
@@ -39,6 +39,10 @@ jobs:
           # with no trailing slash. Left unset the app falls back to
           # http://127.0.0.1:8000, which cannot work from a visitor's browser.
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          # PostHog page analytics. The project token is public (it ships in the
+          # browser bundle), so it is not a secret.
+          VITE_POSTHOG_KEY: phc_oPpHQJ4yAP6f8VroqKfTPtcQi2PPzFxNVw8hhJxpcdp7
+          VITE_POSTHOG_HOST: https://t.escrosafe.com
 
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
